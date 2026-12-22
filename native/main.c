@@ -117,6 +117,11 @@ static DWORD WINAPI worker_main(void *parameter) {
         if (!done->error) post_text(WM_FOLDER,done->folder);
         if (!done->error) done->error=system_run_task(job->task,done->folder,is_cancelled,note,&done->outcome);
     }
+    if (done->folder[0] && job->kind==JOB_SYSTEM && done->error) {
+        WCHAR log[MAX_PATH],text[2048],detail[768];error_text(done->error,detail,768);
+        StringCchPrintfW(text,2048,L"系统操作：%s\r\n结果：%s\r\n部分前置检查失败时，维护命令尚未启动；以此目录的步骤输出为准。\r\n",system_tasks[job->task].title,detail);
+        if (SUCCEEDED(StringCchPrintfW(log,MAX_PATH,L"%s\\应用错误.txt",done->folder))) (void)repair_write_text(log,text);
+    }
     if (done->folder[0] && job->kind!=JOB_SYSTEM) {
         WCHAR log[MAX_PATH],text[2048],detail[768];error_text(done->error,detail,768);
         StringCchPrintfW(text,2048,L"系统修复工具 " APP_VERSION L"\r\n操作：%s\r\n注册表组位图：0x%08lX\r\n结果：%s\r\n备份原值按类型和字节保存，恢复仅涉及内置目标。\r\n不会恢复到备份后的其他用户修改；中间空父键可能保留。\r\n%s\r\n",

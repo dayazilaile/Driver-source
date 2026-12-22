@@ -56,6 +56,16 @@ jobs:
             Get-Content build/msvc.log | Select-Object -Last 15 | ForEach-Object { Write-Output ('::error::' + $_.Replace('%','%25')) }
             exit $code
           }
+      - name: Check CMake and embedded manifest
+        shell: pwsh
+        run: |
+          cmake -S . -B build/cmake -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/cmake --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $p = Start-Process build/cmake/Release/SystemRepair.exe -ArgumentList '--self-test' -PassThru
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'CMake executable timed out' }
+          if ($p.ExitCode -ne 0) { throw "CMake executable returned $($p.ExitCode)" }
       - name: Check catalog and tool exit meanings
         shell: cmd
         run: cl /nologo /TC /std:c17 /utf-8 /W4 /WX /MT tests\test_catalog.c native\repair_catalog.c /Fobuild\ /Febuild\test_catalog.exe && build\test_catalog.exe
