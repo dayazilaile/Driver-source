@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "check.h"
 int main(void) {
     assert(!registry_selection_valid(0));assert(!registry_selection_valid(1u<<REGISTRY_GROUP_COUNT));
     assert(registry_selection_valid((1u<<REGISTRY_GROUP_COUNT)-1));

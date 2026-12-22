@@ -2,6 +2,7 @@
 #define SYSTEM_REGISTRY_REPAIR_H
 #include <windows.h>
 #include "repair_catalog.h"
+#define REPAIR_ERROR_ROLLBACK_INCOMPLETE ((DWORD)0x20000001u)
 typedef BOOL (*RepairCancelled)(void);
 typedef struct { unsigned standard, different, unavailable; } RegistryCheck;
 /* user_root is HKCU in production, an isolated temporary HKCU subkey in tests. */

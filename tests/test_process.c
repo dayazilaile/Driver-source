@@ -6,6 +6,7 @@
 #include <strsafe.h>
 #include <assert.h>
 #include <stdio.h>
+#include "check.h"
 int main(void) {
     GUID id;WCHAR guid[40],temporary[MAX_PATH],path[MAX_PATH];DWORD code=0;
     assert(SUCCEEDED(CoCreateGuid(&id)));assert(StringFromGUID2(&id,guid,40));assert(GetTempPathW(MAX_PATH,temporary));

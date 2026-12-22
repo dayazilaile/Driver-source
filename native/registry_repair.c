@@ -174,7 +174,7 @@ DWORD registry_apply(HKEY root, uint32_t groups, const WCHAR *path, RepairCancel
     }
     if (result && applied) {
         DWORD rollback=restore_values(root,snapshot,applied);
-        if (rollback) result=ERROR_ROLLBACK_DETECTED;
+        if (rollback) result=REPAIR_ERROR_ROLLBACK_INCOMPLETE;
     }
 done:
     free(snapshot); return result;

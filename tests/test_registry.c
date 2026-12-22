@@ -27,6 +27,7 @@ static void assert_absent(HKEY root,const WCHAR *path,const WCHAR *name) {
     assert(result==0);result=RegQueryValueExW(key,name,NULL,NULL,NULL,NULL);RegCloseKey(key);
     assert(result==ERROR_FILE_NOT_FOUND);
 }
+#include "check.h"
 int main(void) {
     GUID id;WCHAR guid[40],path[256],temporary[MAX_PATH],backup[MAX_PATH],second[MAX_PATH],cancel_path[MAX_PATH],bad[MAX_PATH];
     assert(SUCCEEDED(CoCreateGuid(&id)));assert(StringFromGUID2(&id,guid,40));

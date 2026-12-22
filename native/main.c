@@ -7,6 +7,7 @@
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <strsafe.h>
 #include <stdlib.h>
@@ -120,7 +121,7 @@ static DWORD WINAPI worker_main(void *parameter) {
         WCHAR log[MAX_PATH],text[2048],detail[768];error_text(done->error,detail,768);
         StringCchPrintfW(text,2048,L"系统修复工具 " APP_VERSION L"\r\n操作：%s\r\n注册表组位图：0x%08lX\r\n结果：%s\r\n备份原值按类型和字节保存，恢复仅涉及内置目标。\r\n不会恢复到备份后的其他用户修改；中间空父键可能保留。\r\n%s\r\n",
             job->kind==JOB_REGISTRY?L"备份后修复当前账户注册表":L"恢复注册表备份",(unsigned long)job->groups,detail,
-            done->error==ERROR_ROLLBACK_DETECTED?L"回退未完整完成，请保留备份与日志，核对当前值后再恢复。":L"此备份只覆盖本工具的注册表值，不代表整个系统备份。");
+            done->error==REPAIR_ERROR_ROLLBACK_INCOMPLETE?L"回退未完整完成，请保留备份与日志，核对当前值后再恢复。":L"此备份只覆盖本工具的注册表值，不代表整个系统备份。");
         if (SUCCEEDED(StringCchPrintfW(log,MAX_PATH,L"%s\\结果.txt",done->folder))) {
             DWORD written=repair_write_text(log,text);
             if (written && !done->error) done->error=written;
@@ -258,7 +259,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         if (error) {
             error_text(error,detail,768);
             StringCchPrintfW(text,2048,L"操作未完整完成：%s%s 详情：%s",detail,
-                error==ERROR_REVISION_MISMATCH?L"检测到后续修改冲突，未自动覆盖。":error==ERROR_ROLLBACK_DETECTED?L"部分值回退失败，请保留备份并核对。":L"",last_folder);
+                error==ERROR_REVISION_MISMATCH?L"检测到后续修改冲突，未自动覆盖。":error==REPAIR_ERROR_ROLLBACK_INCOMPLETE?L"部分值回退失败，请保留备份并核对。":L"",last_folder);
         } else if (done && done->kind==JOB_SYSTEM) {
             StringCchPrintfW(text,2048,L"%s%s 详细输出：%s",done->outcome==TASK_REVIEW?L"系统工具返回需要检查的结果。":L"系统命令执行完成，请查看报告判断实际修复情况。",
                 done->outcome==TASK_REBOOT?L"需要手动重启，后续步骤未执行。":L"",last_folder);
@@ -272,6 +273,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
     if (message==WM_CLOSE) {
         if (busy) {
             if (MessageBoxW(window,L"当前操作尚未结束。确认后停止后续步骤，并在当前系统工具结束后关闭窗口；不会强制终止系统维护。",L"等待当前操作结束",MB_OKCANCEL|MB_ICONQUESTION)!=IDOK) return 0;
+            if (!busy) { DestroyWindow(window);return 0; }
             close_requested=TRUE;InterlockedExchange(&cancelled,1);return 0;
         }
         DestroyWindow(window);return 0;
