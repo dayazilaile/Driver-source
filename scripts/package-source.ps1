@@ -1,26 +1,26 @@
 ﻿[CmdletBinding()]
-param([string]$Destination = 'dist\DriverSource-Source-and-Build.zip')
+param([string]$Destination = 'dist\SystemRepair-Source-and-Build.zip')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $destinationPath = if ([IO.Path]::IsPathRooted($Destination)) { $Destination } else { Join-Path $root $Destination }
 $stage = Join-Path (Join-Path $root 'build') ('source-kit-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($stage)
 try {
-    foreach ($directory in @('native','database','scripts','tests')) {
+    foreach ($directory in @('native','scripts','tests','docs')) {
         Copy-Item -LiteralPath (Join-Path $root $directory) -Destination $stage -Recurse -Force
     }
     foreach ($file in @('build-windows.bat','CMakeLists.txt','README.md','SOURCES.md','CHANGELOG.md','VERSION','.gitattributes')) {
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $stage -Force
     }
-    $executable = Join-Path $root 'dist\DriverSource.exe'
-    if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'Build DriverSource.exe before packaging the source kit.' }
-    Copy-Item -LiteralPath $executable -Destination (Join-Path $stage 'DriverSource.exe') -Force
+    $executable = Join-Path $root 'dist\SystemRepair.exe'
+    if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'Build SystemRepair.exe before packaging the source kit.' }
+    Copy-Item -LiteralPath $executable -Destination (Join-Path $stage 'SystemRepair.exe') -Force
     $guide = @'
-DriverSource C source and build kit
+SystemRepair C source and build kit
 
-1. To run the tested application: start DriverSource.exe in this folder.
-2. To compile: double-click build-windows.bat. Keep native/, scripts/, database/ together.
-3. Build output: dist/DriverSource.exe and dist/database/.
+1. To run the tested application: start SystemRepair.exe in this folder.
+2. To compile: double-click build-windows.bat. Keep native/ and scripts/ together.
+3. Build output: dist/SystemRepair.exe.
 4. Build log: build/build.log. The window stays open after a double-click build.
 5. Compiler required: Windows x64 MinGW-w64 GCC (with windres) or MSVC + Windows SDK.
    Portable compiler folders: tools/mingw64/ or mingw64/.
@@ -33,7 +33,7 @@ DriverSource C source and build kit
 10. The build launcher uses the Windows PowerShell included with Windows 10/11.
     It does not install a compiler or modify persistent execution policies.
 
-See README.md for driver coverage, local matching and installation limitations.
+See README.md for the repair scope, backups, conflict handling and system-tool limitations.
 '@
     [IO.File]::WriteAllText((Join-Path $stage 'BUILD-START-HERE.txt'),$guide,(New-Object Text.UTF8Encoding($true)))
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destinationPath))

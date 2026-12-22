@@ -1,11 +1,11 @@
 ﻿param([ValidateSet('mingw','msvc')][string]$Toolchain)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$stage = Join-Path $env:RUNNER_TEMP ('DriverSource 中文 build & ! (test) ' + [Guid]::NewGuid().ToString('N'))
+$stage = Join-Path $env:RUNNER_TEMP ('SystemRepair 中文 build & ! (test) ' + [Guid]::NewGuid().ToString('N'))
 try {
     & (Join-Path $root 'scripts\package-source.ps1')
-    Expand-Archive -LiteralPath (Join-Path $root 'dist\DriverSource-Source-and-Build.zip') -DestinationPath $stage
-    foreach ($relative in @('DriverSource.exe','native\main.c','scripts\build-windows.ps1','database\oem-packages.tsv','build-windows.bat')) {
+    Expand-Archive -LiteralPath (Join-Path $root 'dist\SystemRepair-Source-and-Build.zip') -DestinationPath $stage
+    foreach ($relative in @('SystemRepair.exe','native\main.c','scripts\build-windows.ps1','native\registry_repair.h','build-windows.bat')) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative))) { throw "Source kit is missing $relative" }
     }
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -27,7 +27,7 @@ try {
     if ($process.ExitCode -ne 0) { throw "Source kit build returned $($process.ExitCode)" }
     $process.Dispose()
     foreach ($argument in @('--self-test','--smoke-test')) {
-        $info.FileName = Join-Path $stage 'dist\DriverSource.exe'
+        $info.FileName = Join-Path $stage 'dist\SystemRepair.exe'
         $info.Arguments = $argument
         $process = [Diagnostics.Process]::Start($info)
         if (-not $process.WaitForExit(60000)) { $process.Kill(); throw "$argument timed out" }

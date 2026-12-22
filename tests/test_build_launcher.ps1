@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Threading;
 public static class FakeCompiler {
     public static int Main(string[] args) {
-        string mode = Environment.GetEnvironmentVariable("DRIVERSOURCE_FAKE_MODE");
+        string mode = Environment.GetEnvironmentVariable("SYSTEMREPAIR_FAKE_MODE");
         if (mode == "hang") {
             var info = new ProcessStartInfo();
             info.FileName = Environment.GetEnvironmentVariable("SystemRoot") + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
@@ -27,11 +27,11 @@ public static class FakeCompiler {
 if (Test-Path -LiteralPath $fake) { Remove-Item -LiteralPath $fake -Force }
 Add-Type -TypeDefinition $source -OutputAssembly $fake -OutputType ConsoleApplication
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$oldGcc = $env:DRIVERSOURCE_GCC
-$oldMode = $env:DRIVERSOURCE_FAKE_MODE
+$oldGcc = $env:SYSTEMREPAIR_GCC
+$oldMode = $env:SYSTEMREPAIR_FAKE_MODE
 function Run-Check([string]$Mode, [int]$Expected) {
-    $env:DRIVERSOURCE_GCC = $fake
-    $env:DRIVERSOURCE_FAKE_MODE = $Mode
+    $env:SYSTEMREPAIR_GCC = $fake
+    $env:SYSTEMREPAIR_FAKE_MODE = $Mode
     $stdout = Join-Path $build ('launcher-' + $Mode + '.stdout.log')
     $stderr = Join-Path $build ('launcher-' + $Mode + '.stderr.log')
     $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $root 'scripts\build-windows.ps1') + '" -Toolchain mingw -CommandTimeoutSeconds 4 -HeartbeatSeconds 1'
@@ -71,6 +71,6 @@ try {
     Write-Output ('::error::' + $_.Exception.Message.Replace('%','%25'))
     throw
 } finally {
-    $env:DRIVERSOURCE_GCC = $oldGcc
-    $env:DRIVERSOURCE_FAKE_MODE = $oldMode
+    $env:SYSTEMREPAIR_GCC = $oldGcc
+    $env:SYSTEMREPAIR_FAKE_MODE = $oldMode
 }

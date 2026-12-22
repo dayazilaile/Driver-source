@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0"
-echo DriverSource C build launcher is starting...
+echo SystemRepair C build launcher is starting...
 echo.
 set "DRIVER_TOOLCHAIN=auto"
 set "DRIVER_NO_PAUSE=0"

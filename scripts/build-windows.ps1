@@ -144,7 +144,7 @@ function Find-BuildExecutable([string]$Name) {
 }
 function Find-Mingw {
     $candidates = New-Object 'Collections.Generic.List[string]'
-    if ($env:DRIVERSOURCE_GCC) { $candidates.Add($env:DRIVERSOURCE_GCC) }
+    if ($env:SYSTEMREPAIR_GCC) { $candidates.Add($env:SYSTEMREPAIR_GCC) }
     else {
         foreach ($relative in @('tools\mingw64\bin\gcc.exe','mingw64\bin\gcc.exe')) {
             $candidate = Join-Path $projectRoot $relative
@@ -159,7 +159,7 @@ function Find-Mingw {
         }
         $candidate = (Get-Item -LiteralPath $candidate).FullName
         $probe = Invoke-BuildTool $candidate @('-dumpmachine') '识别 GCC 目标架构' -TimeoutSeconds ([Math]::Min($CommandTimeoutSeconds,30))
-        if ($probe.ExitCode -ne 0 -and ($Toolchain -eq 'mingw' -or $env:DRIVERSOURCE_GCC)) {
+        if ($probe.ExitCode -ne 0 -and ($Toolchain -eq 'mingw' -or $env:SYSTEMREPAIR_GCC)) {
             Require-Success $probe 'GCC 检测失败，请检查该编译器能否正常运行。'
         }
         if ($probe.ExitCode -eq 0 -and ($probe.Stdout -join '').Trim() -eq 'x86_64-w64-mingw32') { return $candidate }
@@ -195,12 +195,12 @@ try {
     $log = Join-Path $buildRoot 'build.log'
     $script:LogWriter = New-Object IO.StreamWriter($log,$false,(New-Object Text.UTF8Encoding($true)))
     $script:LogWriter.AutoFlush = $true
-    Write-BuildLine ('DriverSource C 编译入口 · PowerShell ' + $PSVersionTable.PSVersion)
+    Write-BuildLine ('SystemRepair C 编译入口 · PowerShell ' + $PSVersionTable.PSVersion)
     Write-BuildLine ('项目目录：' + $projectRoot)
     Write-BuildLine ('日志文件：' + $log)
-    $sources = @('main','driver_status','installed_driver','driver_backup','device_db','hardware_database','vendor_catalog','oem_catalog','vendor_download','update_diagnostics')
-    $script:LastStage = '检查源码和数据库'
-    foreach ($relative in (@('native\app.rc','native\app.manifest','database\vendor-packages.tsv','database\oem-packages.tsv') + ($sources | ForEach-Object { 'native\' + $_ + '.c' }))) {
+    $sources = @('main','repair_catalog','registry_repair','system_jobs')
+    $script:LastStage = '检查 C 源码与头文件'
+    foreach ($relative in (@('native\app.rc','native\app.manifest','native\repair_catalog.h','native\registry_repair.h','native\system_jobs.h') + ($sources | ForEach-Object { 'native\' + $_ + '.c' }))) {
         if (-not (Test-Path -LiteralPath (Join-Path $projectRoot $relative) -PathType Leaf)) {
             throw ('缺少文件 ' + $relative + '。请完整解压 Source-and-Build 源码包；运行包不包含编译所需源码。')
         }
@@ -232,28 +232,25 @@ try {
         [void][IO.Directory]::CreateDirectory((Join-Path $buildRoot $selected))
         $objects = @()
         if ($gcc) {
-            Require-Success (Invoke-BuildTool $resourceCompiler @('-I','native','native\app.rc','-o','build\mingw\app.o') '[1/12] 编译 Windows 资源') '资源编译失败。'
+            Require-Success (Invoke-BuildTool $resourceCompiler @('-I','native','native\app.rc','-o','build\mingw\app.o') '[1/6] 编译 Windows 资源') '资源编译失败。'
             for ($i=0; $i -lt $sources.Count; ++$i) {
                 $object = 'build\mingw\' + $sources[$i] + '.o'; $objects += $object
                 $arguments = @('-std=c17','-Wall','-Wextra','-Werror','-finput-charset=UTF-8','-O2','-c',('native\'+$sources[$i]+'.c'),'-o',$object)
-                Require-Success (Invoke-BuildTool $gcc $arguments ('[{0}/12] 编译 {1}.c' -f ($i+2),$sources[$i])) 'C 编译失败，请查看上方第一条编译错误。'
+                Require-Success (Invoke-BuildTool $gcc $arguments ('[{0}/6] 编译 {1}.c' -f ($i+2),$sources[$i])) 'C 编译失败，请查看上方第一条编译错误。'
             }
-            $libraries = @('setupapi','cfgmgr32','ole32','oleaut32','comctl32','shell32','shlwapi','advapi32','user32','gdi32','uuid','winhttp','bcrypt') | ForEach-Object { '-l' + $_ }
-            Require-Success (Invoke-BuildTool $gcc (@('-municode','-mwindows') + $objects + @('build\mingw\app.o','-o','dist\DriverSource.exe') + $libraries) '[12/12] 链接 DriverSource.exe') '链接失败，检查目标 EXE 是否仍在运行或被其他程序占用。'
+            $libraries = @('comctl32','comdlg32','shell32','shlwapi','advapi32','user32','gdi32','ole32') | ForEach-Object { '-l' + $_ }
+            Require-Success (Invoke-BuildTool $gcc (@('-municode','-mwindows') + $objects + @('build\mingw\app.o','-o','dist\SystemRepair.exe') + $libraries) '[6/6] 链接 SystemRepair.exe') '链接失败，检查目标 EXE 是否仍在运行或被其他程序占用。'
         } else {
-            Require-Success (Invoke-BuildTool $resourceCompiler @('/nologo','/fo','..\build\msvc\app.res','app.rc') '[1/12] 编译 Windows 资源' -WorkingDirectory (Join-Path $projectRoot 'native')) '资源编译失败。'
+            Require-Success (Invoke-BuildTool $resourceCompiler @('/nologo','/fo','..\build\msvc\app.res','app.rc') '[1/6] 编译 Windows 资源' -WorkingDirectory (Join-Path $projectRoot 'native')) '资源编译失败。'
             for ($i=0; $i -lt $sources.Count; ++$i) {
                 $object = 'build\msvc\' + $sources[$i] + '.obj'; $objects += $object
                 $arguments = @('/nologo','/TC','/std:c17','/utf-8','/W4','/WX','/O2','/MT','/D_CRT_SECURE_NO_WARNINGS','/c',('native\'+$sources[$i]+'.c'),('/Fo'+$object))
-                Require-Success (Invoke-BuildTool $cl $arguments ('[{0}/12] 编译 {1}.c' -f ($i+2),$sources[$i])) 'C 编译失败，请查看上方第一条编译错误。'
+                Require-Success (Invoke-BuildTool $cl $arguments ('[{0}/6] 编译 {1}.c' -f ($i+2),$sources[$i])) 'C 编译失败，请查看上方第一条编译错误。'
             }
-            $libraries = @('setupapi','cfgmgr32','ole32','oleaut32','comctl32','shell32','shlwapi','advapi32','user32','gdi32','uuid','winhttp','bcrypt') | ForEach-Object { $_ + '.lib' }
-            Require-Success (Invoke-BuildTool $linker (@('/nologo','/SUBSYSTEM:WINDOWS','/MACHINE:X64','/MANIFEST:NO','/OUT:dist\DriverSource.exe') + $objects + @('build\msvc\app.res') + $libraries) '[12/12] 链接 DriverSource.exe') '链接失败，检查目标 EXE 是否仍在运行或被其他程序占用。'
+            $libraries = @('comctl32','comdlg32','shell32','shlwapi','advapi32','user32','gdi32','ole32') | ForEach-Object { $_ + '.lib' }
+            Require-Success (Invoke-BuildTool $linker (@('/nologo','/SUBSYSTEM:WINDOWS','/MACHINE:X64','/MANIFEST:NO','/OUT:dist\SystemRepair.exe') + $objects + @('build\msvc\app.res') + $libraries) '[6/6] 链接 SystemRepair.exe') '链接失败，检查目标 EXE 是否仍在运行或被其他程序占用。'
         }
-        $script:LastStage = '复制驱动目录'
-        Write-BuildLine '[数据] 复制离线硬件资料和厂商包目录…'
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'database') -Destination $distRoot -Recurse -Force
-        Write-BuildLine ('[成功] 编译完成：' + (Join-Path $distRoot 'DriverSource.exe'))
+        Write-BuildLine ('[成功] 编译完成：' + (Join-Path $distRoot 'SystemRepair.exe'))
     }
     $script:BuildExitCode = 0
 } catch {
